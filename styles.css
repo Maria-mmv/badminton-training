@@ -95,9 +95,17 @@
 @media(max-width:650px){.history-filters .button{flex:1 1 calc(50% - 8px)}.workout-add-exercise{flex-direction:column;align-items:stretch}.workout-add-exercise .button{width:100%}}
 
 
-/* Category filters and labels for saved training plans */
-.plan-filters{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 18px}
-.plan-filters .button.active{background:#d9e8f5;color:#173b63;box-shadow:inset 0 0 0 1px #9dbbd7}
-.plan-category-field{display:flex;align-items:center;gap:9px;margin:10px 0;color:#738196;font-size:12px}
-.plan-category-select{max-width:245px;padding:7px 9px;font-size:12px}
-@media(max-width:650px){.plan-filters{display:grid;grid-template-columns:1fr 1fr}.plan-category-field{align-items:flex-start;flex-direction:column}.plan-category-select{max-width:none;width:100%}}
+/* Multi-topic exercise cards, categories and training statistics */
+.topic-choices{display:flex;flex-wrap:wrap;gap:7px;padding:9px;background:#f7f9fc;border:1px solid #dce4ed;border-radius:9px;max-height:150px;overflow:auto;margin-top:6px}
+.topic-choice{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:400;background:#fff;border:1px solid #e2e8ef;border-radius:18px;padding:5px 9px}
+.topic-choice input{width:auto;margin:0}
+.workout-exercise-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.statistics-panel{margin:18px 0;padding:16px;background:#f8fafc;border:1px solid #e2e8ef;border-radius:13px}
+.stats-controls{display:flex;gap:8px;align-items:center}.stats-controls select,.stats-controls input{width:auto;min-width:0}
+.workout-statistics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.stat-category-row,.year-month-row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(60px,2fr) 28px;align-items:center;gap:8px;font-size:12px;padding:5px 0}
+.stat-bar-track{height:9px;background:#e5edf5;border-radius:9px;overflow:hidden}.stat-bar{height:100%;background:#4f86b5;border-radius:9px;min-width:0}
+.week-calendar{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:8px}
+.week-day{min-height:76px;padding:8px 6px;background:#fff;border:1px solid #e2e8ef;border-radius:9px;display:flex;flex-direction:column;gap:4px;min-width:0}.week-day strong{font-size:11px;text-transform:capitalize}.week-day>span{font-size:13px;color:#173b63;font-weight:700}.week-day-chip{font-size:9px;line-height:1.25;color:#315a7c;background:#eaf1f8;border-radius:5px;padding:3px;overflow-wrap:anywhere}
+.year-months{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:8px}
+@media(max-width:650px){.workout-statistics{grid-template-columns:1fr}.week-calendar{grid-template-columns:repeat(4,minmax(0,1fr))}.workout-exercise-filters{grid-template-columns:1fr}.stats-controls{flex-wrap:wrap}.year-months{grid-template-columns:1fr}}
