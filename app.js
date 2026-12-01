@@ -671,8 +671,8 @@ const HISTORY_CATEGORY_ICONS={
 // Pictograms for the body areas trained in physical-preparation sessions.
 // All of them use the same category background; only the white pictogram changes.
 const FITNESS_AREA_ICONS={
-  legs:{label:'Ноги',svg:'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 4h6l1 10-2 4-1 10H7l2-11-2-5zM18 4h6l-1 9 3 5 1 10h-6l-2-10-3-5z" fill="currentColor"/><path d="M8 4h16l-1 5H9z" fill="currentColor"/></svg>'},
-  arms:{label:'Руки и верх тела',svg:'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 5c-2 0-3 2-3 4l-3 5-3-2-2 3 5 5c1 1 3 1 4 0l3-5 2 3 3-1 2-5 3 4 4-2-5-8c-1-2-3-2-4 0l-3 4-2-3c0-1-1-2-2-2z" fill="currentColor"/><path d="M13 15h8l3 13H9z" fill="currentColor"/></svg>'},
+  legs:{label:'Ноги',emoji:'\u{1F9B5}'},
+  arms:{label:'Руки и верх тела',emoji:'\u{1F4AA}'},
   core:{label:'Пресс и мышцы кора',emoji:'\u{1F938}'},
   full:{label:'Всё тело',emoji:'\u{1F525}'},
   general:{label:'Физическая подготовка',svg:'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 12h4v8H4zm20 0h4v8h-4zM8 14h16v4H8zM2 10h2v12H2zm26 0h2v12h-2z" fill="currentColor"/></svg>'}
