@@ -636,18 +636,58 @@ const HISTORY_CATEGORY_COLORS={
 const HISTORY_CATEGORY_ICONS={
   'Бадминтон':'🏸',
   'Растяжка':'🧘',
-  'Физическая подготовка':'💪',
+  'Физическая подготовка':'🏋️',
   'Коньки':'⛸️'
 };
+// Pictograms for the body areas trained in physical-preparation sessions.
+// All of them use the same category background; only the white pictogram changes.
+const FITNESS_AREA_ICONS={
+  legs:{label:'Ноги',svg:'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 4h6l1 10-2 4-1 10H7l2-11-2-5zM18 4h6l-1 9 3 5 1 10h-6l-2-10-3-5z" fill="currentColor"/><path d="M8 4h16l-1 5H9z" fill="currentColor"/></svg>'},
+  arms:{label:'Руки и верх тела',svg:'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 5c-2 0-3 2-3 4l-3 5-3-2-2 3 5 5c1 1 3 1 4 0l3-5 2 3 3-1 2-5 3 4 4-2-5-8c-1-2-3-2-4 0l-3 4-2-3c0-1-1-2-2-2z" fill="currentColor"/><path d="M13 15h8l3 13H9z" fill="currentColor"/></svg>'},
+  core:{label:'Пресс и мышцы кора',svg:'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 3h10l1 5-2 4 4 16H8l4-16-2-4z" fill="currentColor"/><path d="M13 13h6v3h-6zm-1 5h4v3h-4zm6 0h3v3h-3zm-5 5h4v3h-4zm5 0h3v3h-3z" fill="var(--fitness-cutout,#e28a36)"/></svg>'},
+  full:{label:'Всё тело',svg:'<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="5" r="4" fill="currentColor"/><path d="M12 11h8l2 8-2 3 2 8h-5l-1-7-1 7h-5l2-8-2-3zM11 12 5 21l3 2 5-7zm10 0 6 9-3 2-5-7z" fill="currentColor"/></svg>'},
+  general:{label:'Физическая подготовка',svg:'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 12h4v8H4zm20 0h4v8h-4zM8 14h16v4H8zM2 10h2v12H2zm26 0h2v12h-2z" fill="currentColor"/></svg>'}
+};
 let historyStatsSelectedCategories=new Set(WORKOUT_CATEGORIES);
-function createHistoryCategoryBadge(category,compact=false){
+function getFitnessBodyAreas(record){
+  const zones=(record.items||[]).filter(item=>item.completed!==false).flatMap(item=>{
+    const snapshot=item.exerciseSnapshot||{};
+    const values=snapshot.zones??item.zones??[];
+    return Array.isArray(values)?values:[String(values||'')];
+  }).join(' ').toLocaleLowerCase('ru');
+  if(!zones.trim())return ['general'];
+  if(/все тело|всё тело|full.?body|всё тело целиком/.test(zones))return ['full'];
+  const areas=[];
+  if(/ног|нижн|бедр|ягодиц|икр|голен|квадриц|бицепс бедра|перемещен|взрывн/.test(zones))areas.push('legs');
+  if(/рук|верх тела|плеч|лопат|предплеч|бицепс|трицепс|груд|спин/.test(zones))areas.push('arms');
+  if(/кор|пресс|живот|abdomen|abs/.test(zones))areas.push('core');
+  return areas.length?areas:['general'];
+}
+function createHistoryCategoryBadge(category,compact=false,fitnessArea=null){
   const badge=document.createElement('span');
-  badge.className=`history-category-badge${compact?' compact':''}`;
+  badge.className=`history-category-badge${compact?' compact':''}${category==='Физическая подготовка'?' fitness-category-badge':''}`;
   badge.style.setProperty('--category-color',HISTORY_CATEGORY_COLORS[category]||'#718096');
-  badge.textContent=HISTORY_CATEGORY_ICONS[category]||'●';
-  badge.title=category;
-  badge.setAttribute('aria-label',category);
+  if(category==='Физическая подготовка'){
+    const area=FITNESS_AREA_ICONS[fitnessArea||'general']||FITNESS_AREA_ICONS.general;
+    badge.innerHTML=area.svg;
+    badge.title=area.label;
+    badge.setAttribute('aria-label',area.label);
+  }else{
+    badge.textContent=HISTORY_CATEGORY_ICONS[category]||'●';
+    badge.title=category;
+    badge.setAttribute('aria-label',category);
+  }
   return badge;
+}
+function appendHistoryCategoryBadges(container,records,compact=true){
+  const categories=[...new Set(records.map(record=>record.category))];
+  categories.forEach(category=>{
+    if(category==='Физическая подготовка'){
+      const fitnessRecords=records.filter(record=>record.category===category);
+      const areas=[...new Set(fitnessRecords.flatMap(getFitnessBodyAreas))];
+      areas.forEach(area=>container.append(createHistoryCategoryBadge(category,compact,area)));
+    }else container.append(createHistoryCategoryBadge(category,compact));
+  });
 }
 function renderWorkoutStatistics(){
   const box=$('workoutStatistics');if(!box)return;box.innerHTML='';
@@ -715,7 +755,7 @@ function renderWorkoutStatistics(){
       const label=document.createElement('strong');label.textContent=day.toLocaleDateString('ru-RU',{weekday:'short',day:'numeric'});
       const n=document.createElement('span');n.textContent=dayRecords.length?`${dayRecords.length} тр.`:'—';cell.append(label,n);
       const badges=document.createElement('div');badges.className='calendar-category-badges';
-      [...new Set(dayRecords.map(r=>r.category))].forEach(category=>badges.append(createHistoryCategoryBadge(category,true)));
+      appendHistoryCategoryBadges(badges,dayRecords,true);
       cell.append(badges);cell.addEventListener('click',()=>showStatisticsDay(day,allRecords,box));calendar.append(cell);
     }
     box.append(calendar);
@@ -738,7 +778,7 @@ function renderWorkoutStatistics(){
       const cell=document.createElement('button');cell.type='button';cell.className='month-calendar-day'+(day.getMonth()!==anchor.getMonth()?' outside-month':'');
       const num=document.createElement('span');num.className='month-day-number';num.textContent=String(day.getDate());cell.append(num);
       const badges=document.createElement('div');badges.className='calendar-category-badges month-category-badges';
-      [...new Set(dayRecords.map(r=>r.category))].forEach(category=>badges.append(createHistoryCategoryBadge(category,true)));
+      appendHistoryCategoryBadges(badges,dayRecords,true);
       if(dayRecords.length){const count=document.createElement('small');count.textContent=`${dayRecords.length} тр.`;cell.append(count);}
       cell.append(badges);cell.addEventListener('click',()=>showStatisticsDay(day,allRecords,box));grid.append(cell);
       cursor.setDate(cursor.getDate()+1);
@@ -754,7 +794,7 @@ function showStatisticsDay(day,allRecords,container){
   const entries=allRecords.filter(r=>r._date>=day&&r._date<next);
   const heading=document.createElement('strong');heading.textContent=day.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'});panel.append(heading);
   if(!entries.length){const empty=document.createElement('p');empty.textContent='Тренировок в этот день нет.';panel.append(empty);return;}
-  entries.forEach(record=>{const row=document.createElement('div');row.className='statistics-day-entry';row.append(createHistoryCategoryBadge(record.category,true));const category=document.createElement('small');category.className='statistics-entry-category';category.textContent=record.category;const title=document.createElement('span');title.textContent=record.planName||record.title||record.name||record.category;row.append(category,title);panel.append(row);});
+  entries.forEach(record=>{const row=document.createElement('div');row.className='statistics-day-entry';if(record.category==='Физическая подготовка')getFitnessBodyAreas(record).forEach(area=>row.append(createHistoryCategoryBadge(record.category,true,area)));else row.append(createHistoryCategoryBadge(record.category,true));const category=document.createElement('small');category.className='statistics-entry-category';category.textContent=record.category;const title=document.createElement('span');title.textContent=record.planName||record.title||record.name||record.category;row.append(category,title);panel.append(row);});
 }
 function resetForm(){ $('exerciseForm').reset();$('exerciseId').value='';$('exTopic').value='';renderExerciseTopicChoices([]);$('exDuration').value=8;pendingImages=[];existingImageUrls=[];$('imagePreview').innerHTML='';$('existingImages').innerHTML='';$('videoFields').innerHTML='';$('deleteExerciseBtn').classList.add('hidden');$('dialogTitle').textContent='Новое упражнение';}
 function videoRow(v={title:'',url:'',note:''}){const row=document.createElement('div');row.className='video-row';['title','url','note'].forEach((k,i)=>{const input=document.createElement('input');input.placeholder=['Название видео','https://…','Комментарий'][i];input.value=v[k]||'';input.dataset.key=k;row.append(input);});const rm=document.createElement('button');rm.type='button';rm.className='mini-btn';rm.textContent='×';rm.onclick=()=>row.remove();row.append(rm);$('videoFields').append(row);}

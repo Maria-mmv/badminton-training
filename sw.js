@@ -1,4 +1,4 @@
-const CACHE = 'badminton-training-v15-stats-icons-20261201';
+const CACHE = 'badminton-training-v15-fitness-body-icons-20261201';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest'];
 
 self.addEventListener('install', event => {
