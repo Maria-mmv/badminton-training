@@ -633,8 +633,22 @@ const HISTORY_CATEGORY_COLORS={
   'Физическая подготовка':'#e28a36',
   'Коньки':'#269b91'
 };
+const HISTORY_CATEGORY_ICONS={
+  'Бадминтон':'🏸',
+  'Растяжка':'🧘',
+  'Физическая подготовка':'💪',
+  'Коньки':'⛸️'
+};
 let historyStatsSelectedCategories=new Set(WORKOUT_CATEGORIES);
-let historyCalendarMonth=null;
+function createHistoryCategoryBadge(category,compact=false){
+  const badge=document.createElement('span');
+  badge.className=`history-category-badge${compact?' compact':''}`;
+  badge.style.setProperty('--category-color',HISTORY_CATEGORY_COLORS[category]||'#718096');
+  badge.textContent=HISTORY_CATEGORY_ICONS[category]||'●';
+  badge.title=category;
+  badge.setAttribute('aria-label',category);
+  return badge;
+}
 function renderWorkoutStatistics(){
   const box=$('workoutStatistics');if(!box)return;box.innerHTML='';
   const anchorValue=$('historyStatsAnchor')?.value;
@@ -652,16 +666,18 @@ function renderWorkoutStatistics(){
   const strong=document.createElement('strong');strong.textContent=String(records.length);
   const caption=document.createElement('span');caption.textContent=historyStatsMode==='year'?`Тренировок за ${year} год`:historyStatsMode==='month'?`Тренировок за ${anchor.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}`:'Тренировок за неделю';
   total.append(strong,caption);box.append(total);
-  const legend=document.createElement('div');legend.className='stats-category-legend';
-  categories.forEach(category=>{
-    const label=document.createElement('label');label.className='stats-category-toggle';
-    const input=document.createElement('input');input.type='checkbox';input.checked=historyStatsSelectedCategories.has(category);
-    input.addEventListener('change',()=>{if(input.checked)historyStatsSelectedCategories.add(category);else historyStatsSelectedCategories.delete(category);renderWorkoutStatistics();});
-    const swatch=document.createElement('i');swatch.style.background=HISTORY_CATEGORY_COLORS[category];
-    const text=document.createElement('span');text.textContent=category;
-    label.append(input,swatch,text);legend.append(label);
-  });
-  box.append(legend);
+  if(historyStatsMode==='year'){
+    const legend=document.createElement('div');legend.className='stats-category-legend';
+    categories.forEach(category=>{
+      const label=document.createElement('label');label.className='stats-category-toggle';
+      const input=document.createElement('input');input.type='checkbox';input.checked=historyStatsSelectedCategories.has(category);
+      input.addEventListener('change',()=>{if(input.checked)historyStatsSelectedCategories.add(category);else historyStatsSelectedCategories.delete(category);renderWorkoutStatistics();});
+      const swatch=document.createElement('i');swatch.style.background=HISTORY_CATEGORY_COLORS[category];
+      const text=document.createElement('span');text.textContent=category;
+      label.append(input,swatch,text);legend.append(label);
+    });
+    box.append(legend);
+  }
   const visible=categories.filter(c=>historyStatsSelectedCategories.has(c));
   const summary=document.createElement('div');summary.className='stats-category-summary';
   categories.forEach(category=>{
@@ -698,9 +714,9 @@ function renderWorkoutStatistics(){
       const cell=document.createElement('button');cell.type='button';cell.className='week-day calendar-day';cell.setAttribute('aria-label',day.toLocaleDateString('ru-RU'));
       const label=document.createElement('strong');label.textContent=day.toLocaleDateString('ru-RU',{weekday:'short',day:'numeric'});
       const n=document.createElement('span');n.textContent=dayRecords.length?`${dayRecords.length} тр.`:'—';cell.append(label,n);
-      const dots=document.createElement('div');dots.className='calendar-dots';
-      [...new Set(dayRecords.map(r=>r.category))].forEach(category=>{const dot=document.createElement('i');dot.style.background=HISTORY_CATEGORY_COLORS[category];dot.title=category;dots.append(dot);});
-      cell.append(dots);cell.addEventListener('click',()=>showStatisticsDay(day,allRecords,box));calendar.append(cell);
+      const badges=document.createElement('div');badges.className='calendar-category-badges';
+      [...new Set(dayRecords.map(r=>r.category))].forEach(category=>badges.append(createHistoryCategoryBadge(category,true)));
+      cell.append(badges);cell.addEventListener('click',()=>showStatisticsDay(day,allRecords,box));calendar.append(cell);
     }
     box.append(calendar);
   }else{
@@ -721,10 +737,10 @@ function renderWorkoutStatistics(){
       const dayRecords=allRecords.filter(r=>r._date>=day&&r._date<nextDay);
       const cell=document.createElement('button');cell.type='button';cell.className='month-calendar-day'+(day.getMonth()!==anchor.getMonth()?' outside-month':'');
       const num=document.createElement('span');num.className='month-day-number';num.textContent=String(day.getDate());cell.append(num);
-      const dots=document.createElement('div');dots.className='calendar-dots';
-      [...new Set(dayRecords.map(r=>r.category))].forEach(category=>{const dot=document.createElement('i');dot.style.background=HISTORY_CATEGORY_COLORS[category];dot.title=category;dots.append(dot);});
+      const badges=document.createElement('div');badges.className='calendar-category-badges month-category-badges';
+      [...new Set(dayRecords.map(r=>r.category))].forEach(category=>badges.append(createHistoryCategoryBadge(category,true)));
       if(dayRecords.length){const count=document.createElement('small');count.textContent=`${dayRecords.length} тр.`;cell.append(count);}
-      cell.append(dots);cell.addEventListener('click',()=>showStatisticsDay(day,allRecords,box));grid.append(cell);
+      cell.append(badges);cell.addEventListener('click',()=>showStatisticsDay(day,allRecords,box));grid.append(cell);
       cursor.setDate(cursor.getDate()+1);
     }
     calendarWrap.append(grid);box.append(calendarWrap);
@@ -738,7 +754,7 @@ function showStatisticsDay(day,allRecords,container){
   const entries=allRecords.filter(r=>r._date>=day&&r._date<next);
   const heading=document.createElement('strong');heading.textContent=day.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'});panel.append(heading);
   if(!entries.length){const empty=document.createElement('p');empty.textContent='Тренировок в этот день нет.';panel.append(empty);return;}
-  entries.forEach(record=>{const row=document.createElement('div');row.className='statistics-day-entry';const dot=document.createElement('i');dot.style.background=HISTORY_CATEGORY_COLORS[record.category];const title=document.createElement('span');title.textContent=record.planName||record.title||record.name||record.category;row.append(dot,title);panel.append(row);});
+  entries.forEach(record=>{const row=document.createElement('div');row.className='statistics-day-entry';row.append(createHistoryCategoryBadge(record.category,true));const category=document.createElement('small');category.className='statistics-entry-category';category.textContent=record.category;const title=document.createElement('span');title.textContent=record.planName||record.title||record.name||record.category;row.append(category,title);panel.append(row);});
 }
 function resetForm(){ $('exerciseForm').reset();$('exerciseId').value='';$('exTopic').value='';renderExerciseTopicChoices([]);$('exDuration').value=8;pendingImages=[];existingImageUrls=[];$('imagePreview').innerHTML='';$('existingImages').innerHTML='';$('videoFields').innerHTML='';$('deleteExerciseBtn').classList.add('hidden');$('dialogTitle').textContent='Новое упражнение';}
 function videoRow(v={title:'',url:'',note:''}){const row=document.createElement('div');row.className='video-row';['title','url','note'].forEach((k,i)=>{const input=document.createElement('input');input.placeholder=['Название видео','https://…','Комментарий'][i];input.value=v[k]||'';input.dataset.key=k;row.append(input);});const rm=document.createElement('button');rm.type='button';rm.className='mini-btn';rm.textContent='×';rm.onclick=()=>row.remove();row.append(rm);$('videoFields').append(row);}
