@@ -4,7 +4,7 @@ const SYNC_CHANNEL='badminton-training-sync';
 const DEFAULT_TOPICS=['Техника','Перемещения','Игра у сетки','Атака и защита','Подача и приём','Тактика','Физическая подготовка','Коньки'];
 const WORKOUT_CATEGORIES=['Бадминтон','Растяжка','Физическая подготовка','Коньки'];
 let activeHistoryCategory='all', historyStatsMode='week';
-let db, exercises=[], plans=[], topics=[...DEFAULT_TOPICS], workoutHistory=[], currentPlan=[], selectedDetail=null, pendingImages=[], existingImageUrls=[], activeWorkoutLogPlan=null;
+let db, exercises=[], plans=[], topics=[...DEFAULT_TOPICS], workoutHistory=[], currentPlan=[], selectedDetail=null, pendingImages=[], existingImageUrls=[], activeWorkoutLogPlan=null, activeWorkoutLogRecordId=null;
 let selectionMode=false, lightboxImages=[], lightboxIndex=0;
 const selectedExerciseIds=new Set();
 let syncToken='', syncMeta={revision:0,dirty:false,lastSyncedAt:null}, syncBridgeReady=false, syncInProgress=false, syncTimer=null, applyingCloudData=false, syncErrorMessage='';
@@ -427,22 +427,41 @@ function compactExerciseSnapshot(item){
   delete snapshot.personalDifficulty;
   return snapshot;
 }
-function openWorkoutLogDialog(plan){
+function openWorkoutLogDialog(plan,record=null){
   activeWorkoutLogPlan=plan;
-  $('workoutLogPlanName').textContent=plan.name||'Самостоятельная тренировка';
-  $('workoutLogName').value=plan.name||'Самостоятельная тренировка';
-  fillCategorySelect('workoutLogCategory',getWorkoutCategory(plan.category,plan.items||[]));
-  $('workoutLogDate').value=localDateTimeInputValue();
-  $('workoutLogLocation').value='';
-  $('workoutLogPartners').value='';
-  $('workoutLogNote').value='';
+  activeWorkoutLogRecordId=record?.id??null;
+  $('workoutLogFormTitle').textContent=record?'Редактирование записи о тренировке':'Запись о тренировке';
+  $('workoutLogPlanName').textContent=record?'Изменение сохранённой тренировки':(plan.name||'Самостоятельная тренировка');
+  $('workoutLogName').value=record?.planName||plan.name||'Самостоятельная тренировка';
+  fillCategorySelect('workoutLogCategory',record?.category||getWorkoutCategory(plan.category,plan.items||[]));
+  $('workoutLogDate').value=localDateTimeInputValue(record?.date?new Date(record.date):new Date());
+  $('workoutLogLocation').value=record?.location||'';
+  $('workoutLogPartners').value=record?.partners||'';
+  $('workoutLogNote').value=record?.note||'';
   if($('workoutCustomExerciseName'))$('workoutCustomExerciseName').value='';
+  const fitnessSelect=$('workoutLogFitnessIcon');
+  if(fitnessSelect)fitnessSelect.value=record?.fitnessIcon||'';
+  updateWorkoutFitnessIconVisibility();
   const box=$('workoutLogExerciseRows');box.innerHTML='';
-  (plan.items||[]).forEach(item=>addWorkoutLogExerciseRow(item));
+  if(record){
+    (record.items||[]).forEach(logged=>{
+      const source=logged.exerciseSnapshot?structuredClone(logged.exerciseSnapshot):{
+        id:logged.exerciseId??null,name:logged.name||'Упражнение',topic:logged.topic||'',topics:String(logged.topic||'').split(',').map(x=>x.trim()).filter(Boolean),duration:logged.plannedMinutes||0
+      };
+      if(source.id==null&&logged.exerciseId!=null)source.id=logged.exerciseId;
+      addWorkoutLogExerciseRow(source,logged);
+    });
+  }else{
+    (plan.items||[]).forEach(item=>addWorkoutLogExerciseRow(item));
+  }
   refreshWorkoutExerciseFilters();
   $('workoutLogDialog').showModal();
 }
-function addWorkoutLogExerciseRow(item){
+function updateWorkoutFitnessIconVisibility(){
+  const wrap=$('workoutLogFitnessIconWrap');
+  if(wrap)wrap.classList.toggle('hidden',$('workoutLogCategory')?.value!=='Физическая подготовка');
+}
+function addWorkoutLogExerciseRow(item,logged=null){
   const box=$('workoutLogExerciseRows');const index=box.children.length;
   const row=document.createElement('div');row.className='workout-log-exercise';row._source=structuredClone(item||{});
   const head=document.createElement('div');head.className='workout-log-exercise-head';
@@ -451,15 +470,15 @@ function addWorkoutLogExerciseRow(item){
   const remove=document.createElement('button');remove.type='button';remove.className='mini-btn';remove.textContent='Убрать';remove.onclick=()=>{row.remove();renumberWorkoutLogRows();};
   head.append(name,planned,remove);
   const completeLabel=document.createElement('label');completeLabel.className='workout-log-complete';
-  const complete=document.createElement('input');complete.type='checkbox';complete.checked=true;complete.dataset.logField='completed';
+  const complete=document.createElement('input');complete.type='checkbox';complete.checked=logged?logged.completed!==false:true;complete.dataset.logField='completed';
   completeLabel.append(complete,document.createTextNode('Выполнено'));
   const fields=document.createElement('div');fields.className='workout-log-fields';
   const repsLabel=document.createElement('label');repsLabel.className='field';repsLabel.textContent='Повторений / раз';
-  const reps=document.createElement('input');reps.type='number';reps.min='0';reps.step='1';reps.placeholder='Например, 20';reps.dataset.logField='repetitions';repsLabel.append(reps);
+  const reps=document.createElement('input');reps.type='number';reps.min='0';reps.step='1';reps.placeholder='Например, 20';reps.dataset.logField='repetitions';if(logged?.repetitions!==null&&logged?.repetitions!==undefined)reps.value=logged.repetitions;repsLabel.append(reps);
   const minutesLabel=document.createElement('label');minutesLabel.className='field';minutesLabel.textContent='Фактически, мин';
-  const minutes=document.createElement('input');minutes.type='number';minutes.min='0';minutes.step='0.5';minutes.placeholder='Например, 10';minutes.dataset.logField='actualMinutes';minutesLabel.append(minutes);
+  const minutes=document.createElement('input');minutes.type='number';minutes.min='0';minutes.step='0.5';minutes.placeholder='Например, 10';minutes.dataset.logField='actualMinutes';if(logged?.actualMinutes!==null&&logged?.actualMinutes!==undefined)minutes.value=logged.actualMinutes;minutesLabel.append(minutes);
   fields.append(repsLabel,minutesLabel);
-  const comment=document.createElement('textarea');comment.rows=2;comment.placeholder='Короткий комментарий: самочувствие, качество, что улучшить…';comment.dataset.logField='comment';
+  const comment=document.createElement('textarea');comment.rows=2;comment.placeholder='Короткий комментарий: самочувствие, качество, что улучшить…';comment.dataset.logField='comment';comment.value=logged?.comment||'';
   row.append(head,completeLabel,fields,comment);box.append(row);
 }
 function renumberWorkoutLogRows(){[...$('workoutLogExerciseRows').children].forEach((row,index)=>{const title=row.querySelector('.workout-log-exercise-head strong');if(title)title.textContent=`${index+1}. ${row._source?.name||'Упражнение'}`;});}
@@ -478,8 +497,9 @@ function refreshWorkoutExerciseFilters(){
   matches.forEach(e=>select.add(new Option(`${e.name} · ${getExerciseTopics(e).join(', ')||'Без темы'}`,String(e.id))));
   if([...select.options].some(o=>o.value===selected))select.value=selected;
 }
-$('closeWorkoutLogDialog').onclick=()=>{$('workoutLogDialog').close();activeWorkoutLogPlan=null;};
-$('cancelWorkoutLogBtn').onclick=()=>{$('workoutLogDialog').close();activeWorkoutLogPlan=null;};
+$('closeWorkoutLogDialog').onclick=()=>{$('workoutLogDialog').close();activeWorkoutLogPlan=null;activeWorkoutLogRecordId=null;};
+$('cancelWorkoutLogBtn').onclick=()=>{$('workoutLogDialog').close();activeWorkoutLogPlan=null;activeWorkoutLogRecordId=null;};
+$('workoutLogCategory').addEventListener('change',updateWorkoutFitnessIconVisibility);
 $('workoutAddExerciseBtn').onclick=()=>{const id=$('workoutAddExerciseSelect').value;const e=exercises.find(x=>String(x.id)===String(id));if(!e){toast('Сначала выберите упражнение');return;}addWorkoutLogExerciseRow({...structuredClone(e),duration:Number(e.duration)||8});};
 ['workoutLogExerciseTopicFilter','workoutLogExerciseTagFilter','workoutLogExerciseZoneFilter'].forEach(id=>$(id).addEventListener('change',refreshWorkoutExerciseFilters));
 $('newWorkoutLogBtn').onclick=()=>openWorkoutLogDialog({id:null,name:'Самостоятельная тренировка',category:'Бадминтон',items:[]});
@@ -507,17 +527,25 @@ $('workoutLogForm').addEventListener('submit',async ev=>{
       exerciseSnapshot:compactExerciseSnapshot(source)
     };
   });
+  const existingIndex=activeWorkoutLogRecordId===null?-1:workoutHistory.findIndex(x=>x.id===activeWorkoutLogRecordId);
+  const previous=existingIndex>=0?workoutHistory[existingIndex]:null;
   const record={
-    id:uid(),planId:activeWorkoutLogPlan.id??null,planName:$('workoutLogName').value.trim()||activeWorkoutLogPlan.name||'Тренировка',category:$('workoutLogCategory').value,
+    ...(previous||{}),
+    id:previous?.id??uid(),planId:previous?.planId??activeWorkoutLogPlan.id??null,
+    planName:$('workoutLogName').value.trim()||activeWorkoutLogPlan.name||'Тренировка',category:$('workoutLogCategory').value,
     date:date.toISOString(),location:$('workoutLogLocation').value.trim(),
     partners:$('workoutLogPartners').value.trim(),note:$('workoutLogNote').value.trim(),items
   };
-  workoutHistory.unshift(record);
-  activeWorkoutLogPlan=null;
+  if(record.category==='Физическая подготовка'){
+    const chosen=$('workoutLogFitnessIcon')?.value||'';
+    if(chosen)record.fitnessIcon=chosen;else delete record.fitnessIcon;
+  }else delete record.fitnessIcon;
+  if(existingIndex>=0)workoutHistory[existingIndex]=record;else workoutHistory.unshift(record);
+  activeWorkoutLogPlan=null;activeWorkoutLogRecordId=null;
   $('workoutLogDialog').close();
   await persist();
   switchTab('history');
-  toast('Выполнение тренировки записано');
+  toast(previous?'Запись тренировки обновлена':'Выполнение тренировки записано');
 });
 $('workoutAddCustomExerciseBtn').onclick=()=>{const name=$('workoutCustomExerciseName').value.trim();if(!name){toast('Введите название упражнения');return;}addWorkoutLogExerciseRow({id:null,name,topic:'',topics:[],duration:0});$('workoutCustomExerciseName').value='';};
 function createPlanFromHistory(record){
@@ -592,10 +620,11 @@ function renderWorkoutHistory(){
     });
     card.append(details);
     const actions=document.createElement('div');actions.className='card-actions';
+    const edit=document.createElement('button');edit.type='button';edit.className='button primary';edit.textContent='Редактировать';edit.onclick=()=>openWorkoutLogDialog({id:record.planId??null,name:record.planName||'Тренировка',category:record.category,items:[]},record);
     const reuse=document.createElement('button');reuse.type='button';reuse.className='button ghost';reuse.textContent='Собрать план по этой записи';reuse.onclick=()=>createPlanFromHistory(record);
     const remove=document.createElement('button');remove.type='button';remove.className='button danger';remove.textContent='Удалить запись';
     remove.onclick=async()=>{if(confirm('Удалить эту запись из журнала?')){workoutHistory=workoutHistory.filter(x=>x.id!==record.id);await persist();}};
-    actions.append(reuse,remove);card.append(actions);list.append(card);
+    actions.append(edit,reuse,remove);card.append(actions);list.append(card);
   });
   const aggregates=new Map();
   workoutHistory.forEach(record=>{
@@ -644,12 +673,13 @@ const HISTORY_CATEGORY_ICONS={
 const FITNESS_AREA_ICONS={
   legs:{label:'Ноги',svg:'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 4h6l1 10-2 4-1 10H7l2-11-2-5zM18 4h6l-1 9 3 5 1 10h-6l-2-10-3-5z" fill="currentColor"/><path d="M8 4h16l-1 5H9z" fill="currentColor"/></svg>'},
   arms:{label:'Руки и верх тела',svg:'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 5c-2 0-3 2-3 4l-3 5-3-2-2 3 5 5c1 1 3 1 4 0l3-5 2 3 3-1 2-5 3 4 4-2-5-8c-1-2-3-2-4 0l-3 4-2-3c0-1-1-2-2-2z" fill="currentColor"/><path d="M13 15h8l3 13H9z" fill="currentColor"/></svg>'},
-  core:{label:'Пресс и мышцы кора',svg:'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 3h10l1 5-2 4 4 16H8l4-16-2-4z" fill="currentColor"/><path d="M13 13h6v3h-6zm-1 5h4v3h-4zm6 0h3v3h-3zm-5 5h4v3h-4zm5 0h3v3h-3z" fill="var(--fitness-cutout,#e28a36)"/></svg>'},
-  full:{label:'Всё тело',svg:'<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="5" r="4" fill="currentColor"/><path d="M12 11h8l2 8-2 3 2 8h-5l-1-7-1 7h-5l2-8-2-3zM11 12 5 21l3 2 5-7zm10 0 6 9-3 2-5-7z" fill="currentColor"/></svg>'},
+  core:{label:'Пресс и мышцы кора',emoji:'\u{1F938}'},
+  full:{label:'Всё тело',emoji:'\u{1F525}'},
   general:{label:'Физическая подготовка',svg:'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 12h4v8H4zm20 0h4v8h-4zM8 14h16v4H8zM2 10h2v12H2zm26 0h2v12h-2z" fill="currentColor"/></svg>'}
 };
 let historyStatsSelectedCategories=new Set(WORKOUT_CATEGORIES);
 function getFitnessBodyAreas(record){
+  if(record?.fitnessIcon&&FITNESS_AREA_ICONS[record.fitnessIcon])return [record.fitnessIcon];
   const zones=(record.items||[]).filter(item=>item.completed!==false).flatMap(item=>{
     const snapshot=item.exerciseSnapshot||{};
     const values=snapshot.zones??item.zones??[];
@@ -669,7 +699,7 @@ function createHistoryCategoryBadge(category,compact=false,fitnessArea=null){
   badge.style.setProperty('--category-color',HISTORY_CATEGORY_COLORS[category]||'#718096');
   if(category==='Физическая подготовка'){
     const area=FITNESS_AREA_ICONS[fitnessArea||'general']||FITNESS_AREA_ICONS.general;
-    badge.innerHTML=area.svg;
+    if(area.emoji)badge.textContent=area.emoji;else badge.innerHTML=area.svg;
     badge.title=area.label;
     badge.setAttribute('aria-label',area.label);
   }else{
@@ -1120,7 +1150,7 @@ async function callSyncBridge(action,payload=null){
     const writeId=`${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const body={action:'write',token:syncToken,payload:{...payload,writeId}};
     const json=JSON.stringify(body);
-    if(json.length>20*1024*1024) throw new Error('Данные занимают слишком много места для текущей версии синхронизации (лимит около 7,5 МБ). Уменьшите размер или число фотографий.');
+    if(json.length>7.5*1024*1024) throw new Error('Данные занимают слишком много места для текущей версии синхронизации (лимит около 7,5 МБ). Уменьшите размер или число фотографий.');
 
     try{
       // text/plain is a CORS-safelisted content type, so the browser does not
@@ -1220,7 +1250,7 @@ async function applyCloudRecord(record){
 async function uploadLocalRecord(baseRevision){
   const data={exercises,plans,topics,workoutHistory};
   const json=JSON.stringify(data);
-  if(json.length>20*1024*1024) throw new Error('Данные занимают слишком много места для текущей версии синхронизации (лимит около 7,5 МБ). Уменьшите размер или число фотографий.');
+  if(json.length>7.5*1024*1024) throw new Error('Данные занимают слишком много места для текущей версии синхронизации (лимит около 7,5 МБ). Уменьшите размер или число фотографий.');
   const result=await callSyncBridge('write',{baseRevision:Number(baseRevision),data});
   if(result && result.conflict) return {conflict:true,current:validateCloudRecord(result.current)};
   if(!result || result.ok!==true) throw new Error('Google Drive не подтвердил сохранение данных.');

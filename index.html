@@ -170,6 +170,7 @@
     <form id="workoutLogForm" method="dialog">
       <div class="dialog-head"><div><h2 id="workoutLogFormTitle">Запись о тренировке</h2><p id="workoutLogPlanName" class="muted"></p></div><button type="button" class="icon-button" id="closeWorkoutLogDialog" aria-label="Закрыть">✕</button></div>
       <div class="two-col"><label class="field">Название тренировки<input id="workoutLogName" value="Самостоятельная тренировка"></label><label class="field">Категория тренировки<select id="workoutLogCategory"><option>Бадминтон</option><option>Растяжка</option><option>Физическая подготовка</option><option>Коньки</option></select></label></div>
+      <label class="field hidden" id="workoutLogFitnessIconWrap">Значок физической нагрузки<select id="workoutLogFitnessIcon"><option value="">Автоматически по области применения</option><option value="legs">🦵 Ноги</option><option value="arms">💪 Руки</option><option value="core">🤸 Пресс и мышцы кора</option><option value="full">🔥 Всё тело</option></select><span class="hint">Выбранный значок будет использоваться в календаре вместо автоматического определения по карточкам упражнений.</span></label>
       <label class="field">Когда тренировалась<input id="workoutLogDate" type="datetime-local" required></label>
       <div class="two-col">
         <label class="field">Где<input id="workoutLogLocation" placeholder="Зал, клуб, площадка…"></label>

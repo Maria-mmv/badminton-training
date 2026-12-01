@@ -156,3 +156,6 @@
  .month-calendar-day{min-height:54px;padding:4px 1px;border-radius:6px}
  .month-calendar-nav .button{font-size:.75rem;padding:7px}
 }
+
+/* Manual fitness-area selector in workout log */
+#workoutLogFitnessIconWrap .hint{display:block;margin-top:6px;font-weight:400;line-height:1.4}
